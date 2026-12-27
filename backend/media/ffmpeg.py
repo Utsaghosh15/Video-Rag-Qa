@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -207,24 +208,49 @@ def extract_frames(
             frames.append({"path": str(dest), "timestamp_seconds": ts})
         return frames
 
+    for old_frame in out.glob("frame_*.jpg"):
+        old_frame.unlink()
+
+    if sample_fps <= 0:
+        raise ValueError("FRAME_SAMPLE_FPS must be greater than zero")
+
     pattern = str(out / "frame_%04d.jpg")
-    _run(
+    # Select the first frame in each sampling interval and record its actual time.
+    selection = (
+        "setpts=PTS-STARTPTS,"
+        f"select='isnan(prev_selected_t)+gt(floor(t*{sample_fps}+0.000001),"
+        f"floor(prev_selected_t*{sample_fps}+0.000001))',"
+        "showinfo"
+    )
+    result = _run(
         [
             "ffmpeg",
             "-y",
             "-i",
             str(source_path),
+            "-map",
+            "0:v:0",
             "-vf",
-            f"fps={sample_fps}",
+            selection,
+            "-fps_mode",
+            "vfr",
+            "-q:v",
+            "2",
             pattern,
         ]
     )
+    actual_times = [
+        float(value)
+        for value in re.findall(r"\[Parsed_showinfo[^\]]*\].*?\bn:\s*\d+.*?pts_time:\s*([-+\d.eE]+)", result.stderr)
+    ]
+    paths = sorted(out.glob("frame_*.jpg"))
     frames = []
-    for index, path in enumerate(sorted(out.glob("frame_*.jpg"))):
-        frames.append(
-            {
-                "path": str(path),
-                "timestamp_seconds": index / sample_fps if sample_fps else float(index),
-            }
-        )
+    for index, path in enumerate(paths):
+        timestamp = actual_times[index] if len(actual_times) == len(paths) else index / sample_fps
+        frames.append({"path": str(path), "timestamp_seconds": max(0.0, timestamp)})
+    if not frames:
+        dest = out / "frame_0001.jpg"
+        _run(["ffmpeg", "-y", "-i", str(source_path), "-frames:v", "1", str(dest)])
+        if dest.exists():
+            frames.append({"path": str(dest), "timestamp_seconds": 0.0})
     return frames

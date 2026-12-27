@@ -16,6 +16,7 @@ celery_app = Celery(
         "workers.split",
         "workers.transcribe",
         "workers.extract_frames",
+        "workers.describe_frames",
         "workers.summarize",
         "workers.chunk",
         "workers.embed",

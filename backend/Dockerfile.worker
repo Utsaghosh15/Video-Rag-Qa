@@ -15,7 +15,7 @@ COPY db /app/db
 COPY media /app/media
 COPY storage /app/storage
 
-RUN pip install --no-cache-dir -e .
+RUN pip install --no-cache-dir -e ".[transcription]"
 
 ENV PYTHONPATH=/app
 

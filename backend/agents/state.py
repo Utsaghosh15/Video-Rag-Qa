@@ -25,6 +25,7 @@ class QAState(TypedDict, total=False):
     question: str
     screenshot_path: str | None
     screenshot_base64: str | None
+    screenshot_description: str
     route: AgentRoute
     transcript_hits: list[EvidenceItem]
     visual_hits: list[EvidenceItem]

@@ -11,6 +11,7 @@ def test_ingest_stage_order() -> None:
         "split",
         "transcribe",
         "extract_frames",
+        "describe_frames",
         "summarize",
     )
 

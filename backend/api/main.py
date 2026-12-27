@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.config import get_settings
-from api.routes import ask, status, summary, upload
+from api.routes import ask, frames, status, summary, upload
 from db.indexes import ensure_indexes
 
 settings = get_settings()
@@ -42,6 +42,7 @@ app.include_router(upload.router, tags=["upload"])
 app.include_router(status.router, tags=["status"])
 app.include_router(summary.router, tags=["summary"])
 app.include_router(ask.router, tags=["ask"])
+app.include_router(frames.router, tags=["frames"])
 
 
 @app.get("/health")

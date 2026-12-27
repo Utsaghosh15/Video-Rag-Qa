@@ -35,3 +35,14 @@ def get_frames_near(video_id: str, timestamp_seconds: float, window: float) -> l
         }
     ).sort("timestamp_seconds", 1)
     return [FrameDocument.model_validate(row) for row in rows]
+
+
+def update_frame(frame_id: str, fields: dict) -> None:
+    """Save visual analysis for one frame."""
+    _col().update_one({"_id": frame_id}, {"$set": fields})
+
+
+def get_frame(frame_id: str) -> FrameDocument | None:
+    """Fetch one frame by id."""
+    raw = _col().find_one({"_id": frame_id})
+    return FrameDocument.model_validate(raw) if raw else None

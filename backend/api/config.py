@@ -1,6 +1,7 @@
 """Application configuration and video ingest rules."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -58,6 +59,31 @@ class Settings(BaseSettings):
     embedding_dimensions: int = 1536
     llm_model: str = "gpt-4o"
     openai_api_key: str = Field(default="", repr=False)
+
+    vision_provider: Literal["auto", "ollama", "openai", "disabled"] = "auto"
+    llm_provider: Literal["auto", "ollama", "openai", "extractive"] = "auto"
+    openai_vision_model: str = "gpt-4o"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_vision_model: str = "qwen2.5vl:3b"
+    ollama_llm_model: str = ""
+    max_vision_frames: int = Field(default=60, ge=1)
+    vision_timeout_seconds: float = 180.0
+
+    @property
+    def resolved_vision_provider(self) -> str:
+        if self.vision_provider != "auto":
+            return self.vision_provider
+        return "openai" if self.openai_api_key else "ollama"
+
+    @property
+    def resolved_llm_provider(self) -> str:
+        if self.llm_provider != "auto":
+            return self.llm_provider
+        return "openai" if self.openai_api_key else "ollama"
+
+    @property
+    def local_llm_model(self) -> str:
+        return self.ollama_llm_model or self.ollama_vision_model
 
     @property
     def cors_origin_list(self) -> list[str]:

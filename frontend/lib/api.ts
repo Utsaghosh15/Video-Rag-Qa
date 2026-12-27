@@ -7,6 +7,7 @@ import type {
   StatusResponse,
   SummaryResponse,
   UploadResponse,
+  VideoContentResponse,
 } from "./types";
 
 const API_BASE_URL =
@@ -90,6 +91,7 @@ export async function askQuestionMultipart(
   const body = new FormData();
   body.append("video_id", videoId);
   body.append("question", question);
+  
   if (screenshot) {
     body.append("screenshot", screenshot);
   }
@@ -102,4 +104,20 @@ export async function askQuestionMultipart(
 
 export function videoPlaybackUrl(videoId: string): string {
   return `${API_BASE_URL}/videos/${videoId}/file`;
+}
+
+export async function getVideoContent(videoId: string): Promise<VideoContentResponse> {
+  const response = await fetch(`${API_BASE_URL}/videos/${videoId}/content`);
+  return parseJson<VideoContentResponse>(response);
+}
+
+export function frameImageUrl(videoId: string, frameId: string): string {
+  return `${API_BASE_URL}/videos/${videoId}/frames/${frameId}`;
+}
+
+export async function reprocessVideo(videoId: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/videos/${videoId}/reprocess`, {
+    method: "POST",
+  });
+  await parseJson<{ video_id: string; status: string }>(response);
 }

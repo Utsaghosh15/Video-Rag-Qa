@@ -46,12 +46,7 @@ def run_qa_graph(
         screenshot_path=screenshot_path,
         screenshot_base64=screenshot_base64,
     )
-    try:
-        result = build_qa_graph().invoke(state)
-    except Exception:
-        result = checker_agent(
-            close_look_agent(visual_search_agent(transcript_agent(lead_agent(state))))
-        )
+    result = build_qa_graph().invoke(state)
     return AskResponse(
         video_id=video_id,
         question=question,

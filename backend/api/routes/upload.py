@@ -22,11 +22,14 @@ router = APIRouter()
 @router.post("/upload", response_model=UploadResponse)
 async def upload_video(file: UploadFile = File(...)) -> UploadResponse:
     """Accept a video file, persist it, create video/job records, and enqueue ingest."""
+    
     settings = get_settings()
     filename = file.filename or "video.mp4"
     suffix = Path(filename).suffix.lower()
+    
     if suffix not in settings.allowed_extensions:
         raise HTTPException(status_code=415, detail=f"Unsupported format: {suffix}")
+    
     if file.content_type and file.content_type.lower() not in settings.allowed_content_types:
         # Some browsers send generic types; extension check remains authoritative.
         if file.content_type.lower() not in {"application/octet-stream"}:
@@ -37,6 +40,7 @@ async def upload_video(file: UploadFile = File(...)) -> UploadResponse:
     storage = get_storage()
     path = await storage.save_upload(video_id, file)
     size = path.stat().st_size
+    
     if size > settings.max_upload_bytes:
         path.unlink(missing_ok=True)
         raise HTTPException(status_code=413, detail="File exceeds MAX_UPLOAD_BYTES")
@@ -72,10 +76,15 @@ async def upload_video(file: UploadFile = File(...)) -> UploadResponse:
 def get_video_file(video_id: str) -> FileResponse:
     """Stream the converted MP4, or the original file if conversion is unfinished."""
     video = get_video(video_id)
+    
     if video is None:
         raise HTTPException(status_code=404, detail="Video not found")
+    
     path = Path(video.converted_path or video.original_path)
+    
     if not path.exists():
         raise HTTPException(status_code=404, detail="Video file not found")
+    
     media_type = "video/mp4" if path.suffix.lower() == ".mp4" else (video.content_type or "application/octet-stream")
+    
     return FileResponse(path, media_type=media_type, filename=path.name)

@@ -18,6 +18,7 @@ ProcessingStage = Literal[
     "split",
     "transcribe",
     "extract_frames",
+    "describe_frames",
     "summarize",
     "awaiting_approval",
     "chunk",

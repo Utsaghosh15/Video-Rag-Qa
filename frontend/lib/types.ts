@@ -15,6 +15,7 @@ export type ProcessingStage =
   | "split"
   | "transcribe"
   | "extract_frames"
+  | "describe_frames"
   | "summarize"
   | "awaiting_approval"
   | "chunk"
@@ -118,3 +119,19 @@ export interface ChatMessage {
 export const ACCEPTED_VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm", ".mkv"] as const;
 export const ACCEPTED_VIDEO_ACCEPT_ATTR =
   ".mp4,.mov,.webm,.mkv,video/mp4,video/quicktime,video/webm,video/x-matroska";
+
+export interface VideoContentResponse {
+  video_id: string;
+  frames: Array<{
+    id: string;
+    timestamp_seconds: number;
+    description: string | null;
+    visible_text: string | null;
+  }>;
+  transcript: Array<{
+    start_seconds: number;
+    end_seconds: number;
+    text: string;
+    speaker?: string | null;
+  }>;
+}

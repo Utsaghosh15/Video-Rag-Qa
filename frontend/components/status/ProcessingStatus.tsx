@@ -17,7 +17,11 @@ export function ProcessingStatus({
       {status ? (
         <>
           <p>
-            Status: <strong>{status.status}</strong> · Stage: <strong>{status.stage}</strong>
+            Status: <strong>{status.status}</strong> · Stage: <strong>
+              {status.stage === "describe_frames"
+                ? "Describing video frames"
+                : status.stage.replaceAll("_", " ")}
+            </strong>
           </p>
           <p className="muted">Progress: {Math.round(status.progress * 100)}%</p>
           {status.error ? <p style={{ color: "var(--danger)" }}>{status.error}</p> : null}

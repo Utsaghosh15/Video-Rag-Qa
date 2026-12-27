@@ -14,9 +14,11 @@ from workers.progress import mark_failed, mark_stage
 @celery_app.task(name="workers.transcribe.transcribe_video")
 def transcribe_video(previous: dict[str, Any]) -> dict[str, Any]:
     """Produce a timed transcript for the converted video."""
+    
     video_id = previous["video_id"]
     mark_stage(video_id, "transcribe", 0.5)
     probe = previous.get("probe") or {}
+    
     try:
         if not probe.get("has_audio", True):
             result = {"language": None, "segments": [], "full_text": ""}
@@ -38,5 +40,7 @@ def transcribe_video(previous: dict[str, Any]) -> dict[str, Any]:
     except Exception as exc:
         mark_failed(video_id, str(exc))
         raise
+    
     previous["transcript"] = document.full_text
+    
     return previous

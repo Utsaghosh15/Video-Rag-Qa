@@ -1,9 +1,11 @@
 """Question-answering route."""
 
 import base64
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from agents.graph import run_qa_graph
 from api.schemas.ask import AskRequest, AskResponse
@@ -48,6 +50,14 @@ def _save_turns(video_id: str, question: str, result: AskResponse, screenshot_pa
     )
 
 
+async def _answer(video_id: str, question: str, **kwargs) -> AskResponse:
+    try:
+        return await run_in_threadpool(run_qa_graph, video_id, question, **kwargs)
+    except Exception as exc:
+        logging.getLogger(__name__).exception("Question answering failed")
+        raise HTTPException(status_code=502, detail=f"Could not answer the question: {exc}") from exc
+
+
 @router.post("/ask", response_model=AskResponse)
 async def ask_question(payload: AskRequest) -> AskResponse:
     """Answer a question about an approved, indexed video."""
@@ -58,7 +68,7 @@ async def ask_question(payload: AskRequest) -> AskResponse:
         path = get_storage().screenshot_path(payload.video_id)
         path.write_bytes(raw)
         screenshot_path = str(path)
-    result = run_qa_graph(
+    result = await _answer(
         payload.video_id,
         payload.question,
         screenshot_path=screenshot_path,
@@ -84,7 +94,7 @@ async def ask_question_multipart(
         path.write_bytes(data)
         screenshot_path = str(path)
         encoded = base64.b64encode(data).decode("ascii")
-    result = run_qa_graph(
+    result = await _answer(
         video_id,
         question,
         screenshot_path=screenshot_path,

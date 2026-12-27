@@ -19,6 +19,7 @@ async def get_status(video_id: str) -> StatusResponse:
     job = get_job_by_video_id(video_id)
     if video is None or job is None:
         raise HTTPException(status_code=404, detail="Video not found")
+
     return StatusResponse(
         video_id=video_id,
         job_id=job.id,
@@ -40,6 +41,7 @@ async def get_chunks(video_id: str) -> ChunkListResponse:
         raise HTTPException(status_code=404, detail="Video not found")
     settings = get_settings()
     chunks = list_chunks(video_id)
+    
     return ChunkListResponse(
         video_id=video_id,
         chunk_count=len(chunks),

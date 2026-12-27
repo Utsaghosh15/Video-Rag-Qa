@@ -4,9 +4,9 @@ from agents.graph import initial_qa_state
 from agents.lead import lead_agent
 
 
-def test_lead_routes_transcript_by_default() -> None:
+def test_lead_routes_to_speech_and_visuals_by_default() -> None:
     state = lead_agent(initial_qa_state("video_test_001", "What did the speaker say?"))
-    assert state["route"] == "transcript"
+    assert state["route"] == "both"
 
 
 def test_lead_routes_visual_questions() -> None:

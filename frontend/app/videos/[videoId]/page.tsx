@@ -7,15 +7,23 @@ import { ChunkList } from "@/components/chunks/ChunkList";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/player/VideoPlayer";
 import { ProcessingStatus } from "@/components/status/ProcessingStatus";
 import { SummaryPanel } from "@/components/summary/SummaryPanel";
+import { VideoContent } from "@/components/summary/VideoContent";
 import {
   approveSummary,
   getChunks,
   getStatus,
   getSummary,
+  getVideoContent,
   refreshSummary,
+  reprocessVideo,
   videoPlaybackUrl,
 } from "@/lib/api";
-import type { ChunkListResponse, StatusResponse, SummaryResponse } from "@/lib/types";
+import type {
+  ChunkListResponse,
+  StatusResponse,
+  SummaryResponse,
+  VideoContentResponse,
+} from "@/lib/types";
 
 export default function VideoPage() {
   const params = useParams<{ videoId: string }>();
@@ -24,6 +32,7 @@ export default function VideoPage() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [summary, setSummary] = useState<SummaryResponse | null>(null);
   const [chunks, setChunks] = useState<ChunkListResponse | null>(null);
+  const [content, setContent] = useState<VideoContentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -32,11 +41,12 @@ export default function VideoPage() {
       const nextStatus = await getStatus(videoId);
       setStatus(nextStatus);
       setError(null);
-      if (["awaiting_approval", "indexing", "ready", "running"].includes(nextStatus.status)) {
-        setSummary(await getSummary(videoId));
-      }
+      setSummary(await getSummary(videoId));
+      setContent(await getVideoContent(videoId));
       if (nextStatus.approved || nextStatus.status === "ready" || nextStatus.status === "indexing") {
         setChunks(await getChunks(videoId));
+      } else {
+        setChunks(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load status");
@@ -78,6 +88,25 @@ export default function VideoPage() {
     }
   }
 
+  async function onReprocess() {
+    const confirmed = window.confirm(
+      "Reprocess this video? Its current transcript, visual descriptions, summary, and search index will be replaced. You will need to approve the new summary.",
+    );
+    if (!confirmed) return;
+    setBusy(true);
+    try {
+      await reprocessVideo(videoId);
+      setSummary(null);
+      setChunks(null);
+      setContent(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reprocessing failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="page stack">
       <header>
@@ -96,6 +125,14 @@ export default function VideoPage() {
             onRefresh={onRefreshSummary}
             onApprove={onApprove}
             onSeek={seekTo}
+          />
+          <VideoContent
+            videoId={videoId}
+            data={content}
+            status={status}
+            busy={busy}
+            onSeek={seekTo}
+            onReprocess={onReprocess}
           />
           <ChunkList data={chunks} onSeek={seekTo} />
         </section>

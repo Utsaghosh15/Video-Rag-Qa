@@ -14,6 +14,10 @@ class FrameDocument(BaseModel):
     path: str
     width: int | None = None
     height: int | None = None
+    description: str | None = None
+    visible_text: str | None = None
+    vision_model: str | None = None
+    duplicate_of: str | None = None
     created_at: datetime
 
     model_config = {"populate_by_name": True}

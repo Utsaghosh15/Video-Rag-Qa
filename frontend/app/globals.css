@@ -40,3 +40,29 @@ button { cursor: pointer; }
 @media (max-width: 860px) {
   .watch-layout { grid-template-columns: 1fr; }
 }
+
+.content-header { justify-content: space-between; }
+.content-header h2 { margin: 0; }
+.visual-list, .transcript-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 640px;
+  overflow-y: auto;
+}
+.visual-frame {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.visual-image { padding: 0; border: 0; background: transparent; align-self: start; }
+.visual-image img { display: block; width: 100%; border-radius: 6px; }
+.visual-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.visual-text p { margin: 8px 0 0; }
+summary { cursor: pointer; }
+
+@media (max-width: 560px) {
+  .visual-frame { grid-template-columns: 1fr; }
+  .visual-image { max-width: 320px; }
+}

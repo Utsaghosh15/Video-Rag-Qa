@@ -14,9 +14,11 @@ from workers.progress import mark_failed, mark_stage
 @celery_app.task(name="workers.validate.validate_video")
 def validate_video(video_id: str, job_id: str) -> dict[str, Any]:
     """Reject unsupported files and record probe metadata."""
+    
     settings = get_settings()
     mark_stage(video_id, "validate", 0.1)
     video = get_video(video_id)
+    
     if video is None:
         raise ValueError(f"Video {video_id} not found")
 

@@ -6,6 +6,7 @@ from db.repositories.jobs import update_job_by_video_id
 from workers.celery_app import celery_app
 from workers.chunk import chunk_video
 from workers.convert import convert_video
+from workers.describe_frames import describe_frames
 from workers.embed import embed_video
 from workers.extract_frames import extract_frames
 from workers.split import split_video
@@ -19,6 +20,7 @@ INGEST_STAGES = (
     "split",
     "transcribe",
     "extract_frames",
+    "describe_frames",
     "summarize",
 )
 
@@ -36,6 +38,7 @@ def build_ingest_chain(video_id: str, job_id: str) -> chain:
         split_video.s(),
         transcribe_video.s(),
         extract_frames.s(),
+        describe_frames.s(),
         summarize_video.s(),
     )
 

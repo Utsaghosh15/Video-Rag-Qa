@@ -15,7 +15,12 @@ export function SummaryPanel({
   onApprove: () => void;
   onSeek: (seconds: number) => void;
 }) {
-  const canRefresh = Boolean(summary && !summary.approved && summary.generations_remaining > 0);
+  const canRefresh = Boolean(
+    summary &&
+      !summary.approved &&
+      summary.generations_remaining > 0 &&
+      ["awaiting_approval", "failed"].includes(summary.status),
+  );
   const canApprove = Boolean(summary?.summary && !summary.approved && summary.status === "awaiting_approval");
 
   return (
