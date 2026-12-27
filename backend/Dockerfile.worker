@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml /app/pyproject.toml
+COPY api /app/api
+COPY workers /app/workers
+COPY agents /app/agents
+COPY models /app/models
+COPY db /app/db
+COPY media /app/media
+COPY storage /app/storage
+
+RUN pip install --no-cache-dir -e .
+
+ENV PYTHONPATH=/app
+
+CMD ["celery", "-A", "workers.celery_app.celery_app", "worker", "--loglevel=info"]
