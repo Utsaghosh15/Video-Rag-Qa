@@ -29,6 +29,7 @@ def extract_frames(previous: dict[str, Any]) -> dict[str, Any]:
                 video_id=video_id,
                 timestamp_seconds=float(item["timestamp_seconds"]),
                 path=item["path"],
+                scene_change=bool(item.get("scene_change")),
                 created_at=now,
             )
             for item in raw_frames

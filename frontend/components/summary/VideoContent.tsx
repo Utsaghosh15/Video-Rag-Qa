@@ -30,7 +30,13 @@ export function VideoContent({
   return (
     <section className="panel stack">
       <div className="row content-header">
-        <h2>Visual descriptions</h2>
+        <div>
+          <p className="eyebrow">Evidence</p>
+          <h2>Visual descriptions</h2>
+          {data?.frames.length ? (
+            <p className="muted">{data.frames.length} frames described</p>
+          ) : null}
+        </div>
         {canReprocess ? (
           <button type="button" onClick={onReprocess} disabled={busy}>
             Reprocess video
@@ -56,7 +62,11 @@ export function VideoContent({
                 />
               </button>
               <div className="visual-text">
-                <button type="button" onClick={() => onSeek(frame.timestamp_seconds)}>
+                <button
+                  className="time-chip"
+                  type="button"
+                  onClick={() => onSeek(frame.timestamp_seconds)}
+                >
                   {formatTime(frame.timestamp_seconds)}
                 </button>
                 {frame.description ? <p>{frame.description}</p> : null}
@@ -78,24 +88,6 @@ export function VideoContent({
             : "Visual descriptions appear as frames are analyzed."}
         </p>
       )}
-
-      <details>
-        <summary>Transcript ({data?.transcript.length ?? 0} segments)</summary>
-        {data?.transcript.length ? (
-          <div className="transcript-list">
-            {data.transcript.map((segment, index) => (
-              <div className="chunk-row" key={`${segment.start_seconds}-${index}`}>
-                <button type="button" onClick={() => onSeek(segment.start_seconds)}>
-                  {formatTime(segment.start_seconds)}
-                </button>
-                <p>{segment.text}</p>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="muted">No transcript is available.</p>
-        )}
-      </details>
     </section>
   );
 }

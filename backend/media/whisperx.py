@@ -1,10 +1,11 @@
-"""Transcription helpers. Prefer WhisperX, then faster-whisper."""
+"""Transcription helpers. Prefer MLX on Apple Silicon, then WhisperX, then faster-whisper."""
 
 from __future__ import annotations
 
 import gc
 import logging
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,15 @@ from api.config import get_settings
 from models.transcript import TranscriptSegment
 
 logger = logging.getLogger(__name__)
+
+_MLX_MODEL_ALIASES = {
+    "large-v3": "mlx-community/whisper-large-v3-mlx",
+    "large-v3-mlx": "mlx-community/whisper-large-v3-mlx",
+    "large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
+    "turbo": "mlx-community/whisper-large-v3-turbo",
+    "whisper-large-v3": "mlx-community/whisper-large-v3-mlx",
+    "whisper-large-v3-turbo": "mlx-community/whisper-large-v3-turbo",
+}
 
 
 def extract_audio(media_path: str | Path, dest: str | Path) -> Path:
@@ -44,6 +54,43 @@ def load_audio(media_path: str | Path) -> Any:
         capture_output=True,
     )
     return np.frombuffer(result.stdout, dtype="<f4").copy()
+
+
+def mlx_model_id(settings: Any) -> str:
+    """Return the Hugging Face MLX Whisper repository to load."""
+    configured = str(getattr(settings, "mlx_whisper_model", "") or "").strip()
+    if configured:
+        return configured
+    name = str(settings.whisperx_model).strip()
+    if name.startswith("mlx-community/"):
+        return name
+    return _MLX_MODEL_ALIASES.get(name, f"mlx-community/whisper-{name}")
+
+
+def _transcribe_mlx(audio: Any, settings: Any, language: str | None) -> dict[str, Any]:
+    import mlx_whisper
+
+    model_id = mlx_model_id(settings)
+    logger.info("Transcribing with MLX Whisper model %s", model_id)
+    kwargs: dict[str, Any] = {"path_or_hf_repo": model_id, "verbose": False}
+    if language:
+        kwargs["language"] = language
+    result = mlx_whisper.transcribe(audio, **kwargs)
+    segments = segments_from_result(result)
+    return {
+        "language": result.get("language") or language,
+        "segments": segments,
+        "full_text": " ".join(seg.text for seg in segments).strip(),
+    }
+
+
+def _should_try_mlx(settings: Any) -> bool:
+    backend = str(getattr(settings, "whisper_backend", "auto") or "auto")
+    if backend == "faster-whisper":
+        return False
+    if backend == "mlx":
+        return True
+    return sys.platform == "darwin"
 
 
 def _transcribe_whisperx(audio: Any, settings: Any, language: str | None) -> dict[str, Any]:
@@ -122,6 +169,21 @@ def transcribe(
         return {"language": language, "segments": [], "full_text": ""}
 
     try:
+        if _should_try_mlx(settings):
+            try:
+                return _transcribe_mlx(audio, settings, language)
+            except ModuleNotFoundError as exc:
+                if settings.whisper_backend == "mlx":
+                    raise RuntimeError(
+                        "MLX Whisper is not installed. Run `pip install -e \".[transcription]\"` on Apple Silicon."
+                    ) from exc
+                logger.warning("MLX Whisper is unavailable; trying CPU transcription", exc_info=True)
+            except Exception as exc:
+                if settings.whisper_backend == "mlx":
+                    logger.exception("MLX Whisper failed")
+                    raise RuntimeError(f"MLX Whisper failed: {exc}") from exc
+                logger.warning("MLX Whisper failed; trying CPU transcription", exc_info=True)
+
         try:
             return _transcribe_whisperx(audio, settings, language)
         except ModuleNotFoundError as exc:

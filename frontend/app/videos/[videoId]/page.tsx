@@ -7,6 +7,7 @@ import { ChunkList } from "@/components/chunks/ChunkList";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/player/VideoPlayer";
 import { ProcessingStatus } from "@/components/status/ProcessingStatus";
 import { SummaryPanel } from "@/components/summary/SummaryPanel";
+import { TranscriptPanel } from "@/components/summary/TranscriptPanel";
 import { VideoContent } from "@/components/summary/VideoContent";
 import {
   approveSummary,
@@ -35,6 +36,8 @@ export default function VideoPage() {
   const [content, setContent] = useState<VideoContentResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -63,6 +66,7 @@ export default function VideoPage() {
 
   const seekTo = (seconds: number) => {
     playerRef.current?.seekTo(seconds);
+    setCurrentTime(seconds);
   };
 
   async function onRefreshSummary() {
@@ -108,36 +112,70 @@ export default function VideoPage() {
   }
 
   return (
-    <main className="page stack">
-      <header>
-        <h1>Video {videoId}</h1>
-        <p className="muted">Review the summary, inspect chunks, approve indexing, then chat.</p>
+    <main className="page video-page stack">
+      <header className="video-heading">
+        <div>
+          <p className="eyebrow">Review workspace</p>
+          <h1 className="page-title">Watch, approve, then ask.</h1>
+        </div>
+        <div className="video-meta">
+          {status?.probe?.duration_seconds != null ? (
+            <span className="meta-chip">{formatDuration(status.probe.duration_seconds)}</span>
+          ) : null}
+          {status?.probe?.width && status.probe.height ? (
+            <span className="meta-chip">
+              {status.probe.width}×{status.probe.height}
+            </span>
+          ) : null}
+          {status?.approved ? <span className="meta-chip">Summary approved</span> : null}
+          {status?.indexed ? <span className="meta-chip">Search ready</span> : null}
+        </div>
       </header>
 
       <ProcessingStatus status={status} error={error} />
 
-      <div className="watch-layout">
-        <section className="stack">
-          <VideoPlayer ref={playerRef} src={videoPlaybackUrl(videoId)} />
-          <SummaryPanel
-            summary={summary}
-            busy={busy}
-            onRefresh={onRefreshSummary}
-            onApprove={onApprove}
-            onSeek={seekTo}
-          />
-          <VideoContent
-            videoId={videoId}
-            data={content}
-            status={status}
-            busy={busy}
-            onSeek={seekTo}
-            onReprocess={onReprocess}
-          />
-          <ChunkList data={chunks} onSeek={seekTo} />
-        </section>
-        <ChatPanel videoId={videoId} onSeek={seekTo} disabled={status?.status !== "ready"} />
+      <div className="watch-stage">
+        <VideoPlayer
+          ref={playerRef}
+          src={videoPlaybackUrl(videoId)}
+          onTimeUpdate={setCurrentTime}
+        />
+        <TranscriptPanel data={content} currentTime={currentTime} onSeek={seekTo} />
       </div>
+
+      <div className="review-stack">
+        <SummaryPanel
+          summary={summary}
+          busy={busy}
+          onRefresh={onRefreshSummary}
+          onApprove={onApprove}
+          onSeek={seekTo}
+        />
+        <VideoContent
+          videoId={videoId}
+          data={content}
+          status={status}
+          busy={busy}
+          onSeek={seekTo}
+          onReprocess={onReprocess}
+        />
+        <ChunkList data={chunks} onSeek={seekTo} />
+      </div>
+
+      <ChatPanel
+        videoId={videoId}
+        onSeek={seekTo}
+        disabled={status?.status !== "ready"}
+        open={chatOpen}
+        onOpenChange={setChatOpen}
+      />
     </main>
   );
+}
+
+function formatDuration(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(whole / 60);
+  const secs = whole % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }

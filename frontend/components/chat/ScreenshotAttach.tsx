@@ -10,20 +10,20 @@ export function ScreenshotAttach({
   disabled?: boolean;
 }) {
   return (
-    <div className="row">
-      <label className="muted">
-        Screenshot (optional)
+    <div className="stack">
+      <label className={disabled ? "attach-button is-disabled" : "attach-button"}>
+        <span>{file ? file.name : "Attach a screenshot"}</span>
         <input
+          className="visually-hidden"
           type="file"
           accept="image/*"
           disabled={disabled}
           onChange={(event) => onChange(event.target.files?.[0] ?? null)}
-          style={{ display: "block", marginTop: 6 }}
         />
       </label>
       {file ? (
         <button type="button" onClick={() => onChange(null)} disabled={disabled}>
-          Clear {file.name}
+          Clear screenshot
         </button>
       ) : null}
     </div>

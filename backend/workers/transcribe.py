@@ -1,4 +1,4 @@
-"""Transcribe video audio with WhisperX."""
+"""Transcribe video audio with MLX Whisper, WhisperX, or faster-whisper."""
 
 from datetime import datetime, timezone
 from typing import Any

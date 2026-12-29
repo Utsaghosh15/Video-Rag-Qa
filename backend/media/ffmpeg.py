@@ -253,4 +253,72 @@ def extract_frames(
         _run(["ffmpeg", "-y", "-i", str(source_path), "-frames:v", "1", str(dest)])
         if dest.exists():
             frames.append({"path": str(dest), "timestamp_seconds": 0.0})
+
+    scene_times = detect_scene_changes(source_path)
+    existing = [float(item["timestamp_seconds"]) for item in frames]
+    extra_index = len(frames)
+    for scene_time in scene_times:
+        if scene_time < 0.4:
+            continue
+        if any(abs(scene_time - timestamp) <= 1.0 for timestamp in existing):
+            continue
+        extra_index += 1
+        dest = out / f"frame_{extra_index:04d}.jpg"
+        _run(
+            [
+                "ffmpeg",
+                "-y",
+                "-ss",
+                str(scene_time),
+                "-i",
+                str(source_path),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(dest),
+            ]
+        )
+        if dest.exists():
+            frames.append({"path": str(dest), "timestamp_seconds": scene_time, "scene_change": True})
+            existing.append(scene_time)
+
+    frames.sort(key=lambda item: float(item["timestamp_seconds"]))
+    for item in frames:
+        timestamp = float(item["timestamp_seconds"])
+        item["scene_change"] = bool(item.get("scene_change")) or any(
+            abs(timestamp - scene_time) <= 1.0 for scene_time in scene_times
+        )
     return frames
+
+
+def detect_scene_changes(source_path: str | Path, threshold: float | None = None) -> list[float]:
+    """Return timestamps where FFmpeg detects a scene change."""
+    settings = get_settings()
+    cutoff = settings.scene_change_threshold if threshold is None else threshold
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-i",
+            str(source_path),
+            "-an",
+            "-vf",
+            f"scale=320:-2,scdet=t={cutoff}",
+            "-f",
+            "null",
+            "-",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    times = [
+        float(value)
+        for value in re.findall(r"lavfi\.scd\.time:\s*([0-9.]+)", result.stderr)
+    ]
+    unique: list[float] = []
+    for timestamp in times:
+        if not unique or abs(timestamp - unique[-1]) > 0.4:
+            unique.append(timestamp)
+    return unique

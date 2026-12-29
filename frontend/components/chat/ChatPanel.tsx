@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ScreenshotAttach } from "@/components/chat/ScreenshotAttach";
 import { askQuestionMultipart, getChatHistory } from "@/lib/api";
 import type { ChatMessage, TimestampCitation } from "@/lib/types";
@@ -8,10 +8,14 @@ import type { ChatMessage, TimestampCitation } from "@/lib/types";
 export function ChatPanel({
   videoId,
   disabled = false,
+  open,
+  onOpenChange,
   onSeek,
 }: {
   videoId: string;
   disabled?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onSeek: (seconds: number) => void;
 }) {
   const [question, setQuestion] = useState("");
@@ -19,6 +23,7 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (disabled) return;
@@ -28,6 +33,20 @@ export function ChatPanel({
         // History is optional; asking still works if this request fails.
       });
   }, [disabled, videoId]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    if (!open) return;
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [messages, open]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,37 +79,65 @@ export function ChatPanel({
   }
 
   return (
-    <section className="panel stack">
-      <h2>Ask</h2>
-      <div className="stack">
-        {messages.length === 0 ? (
-          <p className="muted">Ask a question about this video after indexing.</p>
-        ) : (
-          messages.map((message) => (
-            <article key={message.id}>
-              <strong>{message.role === "user" ? "You" : "VidAI"}</strong>
-              <p>{message.content}</p>
-              <TimestampList timestamps={message.timestamps} onSeek={onSeek} />
-            </article>
-          ))
-        )}
-      </div>
-      <form className="stack" onSubmit={onSubmit}>
-        <textarea
-          rows={3}
-          value={question}
-          disabled={disabled || busy}
-          placeholder="What happens at the start?"
-          onChange={(event) => setQuestion(event.target.value)}
-        />
-        <ScreenshotAttach file={screenshot} onChange={setScreenshot} disabled={disabled || busy} />
-        <button type="submit" disabled={disabled || busy}>
-          {busy ? "Asking…" : "Send"}
-        </button>
-        {disabled ? <p className="muted">Chat unlocks after you approve the summary and indexing finishes.</p> : null}
-        {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
-      </form>
-    </section>
+    <div className={open ? "chat-dock is-open" : "chat-dock"}>
+      {open ? (
+        <section className="chat-panel" aria-label="Video chat">
+          <div className="chat-header">
+            <div>
+              <p className="eyebrow">Conversation</p>
+              <h2>Ask this video</h2>
+            </div>
+            <button type="button" className="chat-close" onClick={() => onOpenChange(false)}>
+              Close
+            </button>
+          </div>
+          <div className="message-list" ref={listRef}>
+            {messages.length === 0 ? (
+              <p className="muted">
+                {disabled
+                  ? "Ask a question after the summary is approved and indexed."
+                  : "Ask what was said or shown. Answers include timestamps you can click."}
+              </p>
+            ) : (
+              messages.map((message) => (
+                <article className={`message ${message.role}`} key={message.id}>
+                  <strong>{message.role === "user" ? "You" : "VidAI"}</strong>
+                  <p>{message.content}</p>
+                  <TimestampList timestamps={message.timestamps} onSeek={onSeek} />
+                </article>
+              ))
+            )}
+          </div>
+          <form className="stack composer" onSubmit={onSubmit}>
+            <textarea
+              rows={2}
+              value={question}
+              disabled={disabled || busy}
+              placeholder="What is written on the board?"
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            <div className="composer-actions">
+              <ScreenshotAttach file={screenshot} onChange={setScreenshot} disabled={disabled || busy} />
+              <button className="button-primary" type="submit" disabled={disabled || busy}>
+                {busy ? "Asking…" : "Send"}
+              </button>
+            </div>
+            {disabled ? (
+              <p className="muted">Chat unlocks after you approve the summary and indexing finishes.</p>
+            ) : null}
+            {error ? <p className="error-text">{error}</p> : null}
+          </form>
+        </section>
+      ) : null}
+      <button
+        className="chat-launcher"
+        type="button"
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+      >
+        {open ? "Hide chat" : "Ask this video"}
+      </button>
+    </div>
   );
 }
 
@@ -105,9 +152,14 @@ function TimestampList({
   return (
     <div className="row">
       {timestamps.map((stamp, index) => (
-        <button key={`${stamp.start_seconds}-${index}`} type="button" onClick={() => onSeek(stamp.start_seconds)}>
+        <button
+          className="time-chip"
+          key={`${stamp.start_seconds}-${index}`}
+          type="button"
+          title={stamp.label ?? undefined}
+          onClick={() => onSeek(stamp.start_seconds)}
+        >
           {formatTimestamp(stamp.start_seconds)}
-          {stamp.label ? ` · ${stamp.label}` : ""}
         </button>
       ))}
     </div>

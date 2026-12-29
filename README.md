@@ -5,7 +5,7 @@ Video RAG app. Upload a video, review and optionally refresh the summary, approv
 ## Pipeline
 
 1. Upload MP4, MOV, WebM, or MKV.
-2. Workers validate, convert to H.264/AAC MP4, split, transcribe, extract frames, and summarize.
+2. Workers validate, convert to H.264/AAC MP4, split, transcribe, extract frames, describe selected frames, and summarize. Frames are sent to the vision model when FFmpeg detects a scene change, when on-screen text changes, or after `VISION_HEARTBEAT_SECONDS`.
 3. The video page shows the summary. You can **Refresh summary** up to `MAX_SUMMARY_GENERATIONS` times.
 4. Click **Approve and index**. Workers build chunks and upload vectors to Qdrant.
 5. Chat retrieves from Qdrant and loads chunk text from MongoDB.
@@ -47,5 +47,5 @@ backend/workers/   Celery ingest and indexing
 backend/agents/    Q&A agents
 backend/models/    MongoDB / Qdrant models
 backend/db/        MongoDB + Qdrant access
-backend/media/     FFmpeg, WhisperX, LLM helpers
+backend/media/     FFmpeg, OCR, MLX Whisper / WhisperX, vision, and LLM helpers
 ```

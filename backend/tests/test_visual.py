@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+from pathlib import Path
 from datetime import datetime, timezone
 
 import httpx
@@ -23,6 +24,7 @@ def local_settings(monkeypatch):
             "openai_api_key": "",
             "ollama_vision_model": "qwen2.5vl:3b",
             "ollama_llm_model": "",
+            "whisper_backend": "faster-whisper",
         }
     )
     for module in (llm, vision, whisperx):
@@ -183,7 +185,38 @@ def test_transcription_decodes_audio_and_reports_errors(video, local_settings, m
         whisperx.transcribe(video)
 
 
-def test_visual_worker_reuses_duplicate_frames(local_settings, monkeypatch):
+def test_mlx_transcription_maps_segments(video, local_settings, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    settings = local_settings.model_copy(
+        update={
+            "whisper_backend": "mlx",
+            "mlx_whisper_model": "mlx-community/whisper-large-v3-turbo",
+        }
+    )
+    monkeypatch.setattr(whisperx, "get_settings", lambda: settings)
+
+    def transcribe(audio, **kwargs):
+        assert isinstance(audio, np.ndarray)
+        assert kwargs["path_or_hf_repo"] == "mlx-community/whisper-large-v3-turbo"
+        return {
+            "language": "en",
+            "segments": [{"start": 0.0, "end": 1.2, "text": " Hello from MLX "}],
+            "text": "Hello from MLX",
+        }
+
+    monkeypatch.setitem(sys.modules, "mlx_whisper", SimpleNamespace(transcribe=transcribe))
+    result = whisperx.transcribe(video)
+    assert result["full_text"] == "Hello from MLX"
+    assert result["language"] == "en"
+    assert result["segments"][0].start_seconds == 0.0
+    assert result["segments"][0].end_seconds == 1.2
+
+
+def test_visual_worker_reuses_unchanged_frames(local_settings, monkeypatch):
     from workers import describe_frames
 
     frames = [make_frame(i) for i in range(3)]
@@ -193,18 +226,48 @@ def test_visual_worker_reuses_duplicate_frames(local_settings, monkeypatch):
     monkeypatch.setattr(describe_frames, "list_frames", lambda _: frames)
     monkeypatch.setattr(describe_frames, "update_frame", lambda key, value: saved.update({key: value}))
     monkeypatch.setattr(describe_frames, "mark_stage", lambda *args, **kwargs: None)
-    signatures = {
-        frames[0].path: b"\x00" * 100,
-        frames[1].path: b"\x00" * 100,
-        frames[2].path: b"\xff" * 100,
+    monkeypatch.setattr(describe_frames, "_scene_times", lambda *_: [])
+    ocr = {
+        frames[0].path: "",
+        frames[1].path: "",
+        frames[2].path: "Exam date Friday",
     }
-    monkeypatch.setattr(describe_frames, "frame_signature", signatures.__getitem__)
+    monkeypatch.setattr(describe_frames, "read_text", ocr.__getitem__)
 
     def describe(path):
         calls.append(path)
-        return {"description": "Scene", "visible_text": "", "vision_model": "qwen2.5vl:3b"}
+        return {"description": "Scene", "visible_text": ocr[path], "vision_model": "qwen2.5vl:3b"}
 
     monkeypatch.setattr(describe_frames, "describe_image", describe)
-    assert describe_frames.analyze_video_frames("video") == 3
+    assert describe_frames.analyze_video_frames("video") == 2
     assert calls == [frames[0].path, frames[2].path]
     assert saved["frame-1"]["duplicate_of"] == "frame-0"
+
+
+def test_scene_detection_and_text_change(tmp_path):
+    from media.ffmpeg import detect_scene_changes
+    from media.ocr import read_text, text_changed
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg is required")
+    video = tmp_path / "cut.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-f", "lavfi", "-i", "color=c=black:s=320x240:d=2",
+            "-f", "lavfi", "-i", "color=c=white:s=320x240:d=2",
+            "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0,fps=10,format=yuv420p",
+            "-c:v", "libx264",
+            str(video),
+        ],
+        check=True,
+    )
+    times = detect_scene_changes(video)
+    assert times
+    assert any(1.5 <= timestamp <= 2.5 for timestamp in times)
+    assert text_changed("", "Exam date Friday")
+    assert not text_changed("Exam date Friday", "Exam date Friday")
+    image = Path("/tmp/vidai-ocr.png")
+    if image.exists():
+        text = read_text(image)
+        assert "Friday" in text

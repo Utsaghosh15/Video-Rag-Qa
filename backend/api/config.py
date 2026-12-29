@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     whisperx_model: str = "large-v3"
     whisperx_device: str = "cpu"
     whisperx_compute_type: str = "int8"
+    whisper_backend: Literal["auto", "mlx", "faster-whisper"] = "auto"
+    mlx_whisper_model: str = "mlx-community/whisper-large-v3-turbo"
     embedding_model: str = "text-embedding-3-small"
     embedding_dimensions: int = 1536
     llm_model: str = "gpt-4o"
@@ -66,8 +68,10 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_vision_model: str = "qwen2.5vl:3b"
     ollama_llm_model: str = ""
-    max_vision_frames: int = Field(default=60, ge=1)
+    max_vision_frames: int = Field(default=0, ge=0)
     vision_timeout_seconds: float = 180.0
+    scene_change_threshold: float = Field(default=10.0, ge=0.0, le=100.0)
+    vision_heartbeat_seconds: float = Field(default=60.0, ge=0.0)
 
     @property
     def resolved_vision_provider(self) -> str:

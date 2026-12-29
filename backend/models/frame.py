@@ -18,6 +18,8 @@ class FrameDocument(BaseModel):
     visible_text: str | None = None
     vision_model: str | None = None
     duplicate_of: str | None = None
+    scene_change: bool = False
+    ocr_text: str | None = None
     created_at: datetime
 
     model_config = {"populate_by_name": True}

@@ -24,6 +24,11 @@ dependencies = [
 transcription = [
   "faster-whisper>=1.1.0,<2.0.0",
   "numpy>=1.26.0",
+  "mlx-whisper>=0.4.0; sys_platform == 'darwin'",
+]
+vision = [
+  "pyobjc-framework-Vision>=10.0; sys_platform == 'darwin'",
+  "pyobjc-framework-Quartz>=10.0; sys_platform == 'darwin'",
 ]
 dev = [
   "pytest>=8.3.0",
